@@ -6,13 +6,21 @@ on:
 jobs:
   update:
     name: Update
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@main
+      - uses: actions/create-github-app-token@v2
+        id: app-token
         with:
-          token: ${{ secrets.GH_TOKEN }}
-      - uses: DeterminateSystems/nix-installer-action@main
+          app-id: ${{ vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+      - name: Install nix
+        uses: DeterminateSystems/nix-installer-action@main
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
       - name: Update lock
         run: |
           git config user.name 'github-actions'
@@ -21,7 +29,7 @@ jobs:
       - name: Update kubectl
         shell: nix develop .#update --command bash -e {0}
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
         run: python update.py
       - name: Push changes
         run: |
